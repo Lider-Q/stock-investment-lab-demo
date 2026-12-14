@@ -6,6 +6,41 @@ rewrite isolates that accounting problem from a larger portfolio experiment.
 It reuses the idea of comparing independent books, not the original source
 files, database, user interface, or account history.
 
+## Project evolution
+
+The first six stages describe the larger experiment that motivated this
+demo. Only stage 7 runs in this repository.
+
+1. **Initial ledger.** The earliest recorded version already had a web
+   interface, a transaction ledger, trade-rule checks and portfolio valuation.
+   This was a working baseline, not a record of the first line of code.
+2. **M1: make the ledger reliable.** A simulated fill could be recorded even
+   when the web page reported failure. Fixes addressed that mismatch, writes
+   in read-only mode and backups that could miss committed changes.
+3. **M2 and M2.1: compare decision providers.** The experiment added model
+   selection, request auditing, risk checks and a shadow mode for inspecting
+   decisions without recording fills. Follow-up work corrected order sizing,
+   trading-day checks and limits on request budgets.
+4. **M3: separate proposals from validation.** Models proposed target weights;
+   Python calculated quantities and applied final checks. The experiment
+   tested a live DeepSeek API connection. Calling a model was not live trading.
+5. **M3.1: account for experiment costs.** A common interface supported MiMo
+   and comparisons with DeepSeek. Usage queries and hard spending limits
+   helped track costs. Later fixes distinguished unknown charges from zero,
+   displayed small charges more precisely and checked for unintended writes
+   during read-only diagnostics. The simulated account also gained support
+   for deposits and withdrawals.
+6. **P0.3 and P0.3.1: design the next version.** A twelve-page prototype
+   explored separate human, model and rules-based workflows. Design notes
+   proposed a separate shadow ledger, consistent performance definitions
+   and a migration plan. A follow-up refined navigation, drafts and filters.
+   These were design and prototype changes, not a migration of the application.
+7. **Public demo: isolate the cash-flow problem.** Once deposits were possible,
+   a change in equity alone could no longer tell us how much a portfolio
+   earned. This standalone rewrite subtracts net contributions and tests the
+   result with fictional transactions. It includes no market feed, model
+   integration or order execution. It does not patch the earlier application.
+
 ## Run with Python 3.10+ (standard library only)
 
     python ledger.py
