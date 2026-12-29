@@ -95,6 +95,12 @@ are ignored. Use integer cents for all amounts.
 | `fill` | `symbol`, signed `units`, `price` and optional `fee` |
 | `snapshot` | `marks` object with an explicit price for every open symbol |
 
+Symbols are case-sensitive. A fill or replay price with a blank symbol or
+surrounding whitespace is rejected to prevent accidental duplicate positions.
+You can reuse a price list across books. Replay checks every price in the
+list, including quotes for symbols the current book does not hold. Each price
+must be a nonnegative integer in cents. Only open positions affect valuation.
+
 Include at least one snapshot. Each snapshot produces one JSON line with
 the input line number, book, cash, market value, equity, net flows and P&L.
 No prices carry over between snapshots. Add a final snapshot for each book

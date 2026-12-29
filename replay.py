@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from ledger import Ledger
+from ledger import Ledger, amount, validate_symbol
 
 
 def unique_fields(pairs):
@@ -43,6 +43,14 @@ def replay(lines):
                 marks = event["marks"]
                 if not isinstance(marks, dict):
                     raise ValueError("marks must be an object")
+                # A shared price list may contain symbols outside this book.
+                # Validate the complete input even when a quote is unused.
+                for symbol, price in marks.items():
+                    validate_symbol(symbol)
+                    try:
+                        amount(price, 0)
+                    except ValueError as exc:
+                        raise ValueError(f"invalid mark for {symbol!r}: {exc}") from exc
                 try:
                     values = book.snapshot(marks)
                 except KeyError as exc:

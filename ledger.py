@@ -8,6 +8,11 @@ def amount(value, minimum=1):
     return value
 
 
+def validate_symbol(symbol):
+    if not isinstance(symbol, str) or not symbol or symbol != symbol.strip():
+        raise ValueError("expected a nonempty symbol without outer whitespace")
+
+
 @dataclass
 class Ledger:
     cash: int = field(default=0, init=False)
@@ -23,8 +28,7 @@ class Ledger:
 
     def record(self, symbol, units, price, fee=0):
         """Record an already simulated fill: buys positive, sales negative."""
-        if not isinstance(symbol, str) or not symbol.strip():
-            raise ValueError("missing symbol")
+        validate_symbol(symbol)
         if type(units) is not int or not units:
             raise ValueError("nonzero whole units required")
         balance = self.cash - units * amount(price) - amount(fee, 0)

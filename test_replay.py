@@ -51,6 +51,29 @@ class ReplayTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "line 7: missing mark for 'FICTION'"):
             replay([*LINES[:5], "", '{"book":"manual","type":"snapshot","marks":{}}'])
 
+    def test_replay_validates_all_quotes_even_for_closed_positions(self):
+        for quote in (True, -1, 5.5, None, float("nan"), float("inf")):
+            event = {"book": "manual", "type": "snapshot",
+                     "marks": {"FICTION": 1300, "CLOSED": quote}}
+            with self.subTest(quote=quote), self.assertRaisesRegex(
+                    ValueError, "line 6: invalid mark for 'CLOSED'"):
+                replay([*LINES[:5], json.dumps(event)])
+
+    def test_shared_quotes_may_include_other_valid_symbols(self):
+        event = {"book": "manual", "type": "snapshot",
+                 "marks": {"FICTION": 1300, "OTHER": 0}}
+        result = replay([*LINES[:4], json.dumps(event)])
+        self.assertEqual(result[0]["market"], 10400)
+
+    def test_whitespace_errors_identify_the_event_line(self):
+        for line in [
+            '{"book":"manual","type":"fill","symbol":"FICTION ","units":1,"price":10}',
+            '{"book":"manual","type":"snapshot","marks":{"FICTION":1," FICTION":2}}',
+            '{"book":"manual","type":"snapshot","marks":{"FICTION":1,"":2}}',
+        ]:
+            with self.subTest(line=line), self.assertRaisesRegex(ValueError, "line 6: .*symbol"):
+                replay([*LINES[:5], line])
+
     def test_no_checkpoints(self):
         with self.assertRaisesRegex(ValueError, "at least one snapshot"):
             replay(LINES[:4])

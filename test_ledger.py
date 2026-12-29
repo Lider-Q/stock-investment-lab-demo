@@ -50,6 +50,14 @@ class Accounting(unittest.TestCase):
         self.assertEqual(marks, {})
         self.assertEqual(self.book.snapshot({"FICTION": 0})["market"], 0)
 
+    def test_padded_symbols_cannot_split_a_position(self):
+        before = self.book.snapshot({"FICTION": 1300})
+        for symbol in (" FICTION", "FICTION ", "FICTION\u3000"):
+            with self.subTest(symbol=symbol), self.assertRaisesRegex(ValueError, "symbol"):
+                self.book.record(symbol, 1, 500)
+        self.assertEqual(self.book.positions, {"FICTION": 8})
+        self.assertEqual(self.book.snapshot({"FICTION": 1300}), before)
+
     def test_two_positions(self):
         self.book.record("MOCK", 3, 500)
         result = self.book.snapshot({"FICTION": 1250, "MOCK": 510})
