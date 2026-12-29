@@ -101,3 +101,22 @@ No prices carry over between snapshots. Add a final snapshot for each book
 you want to value at the end. Invalid events stop the run before any output
 is printed. For example, a missing price reports the line and symbol on
 standard error. Replay uses memory only and never modifies the input file.
+
+### Explain changes between snapshots
+
+    python replay.py example.jsonl --changes
+
+The optional `changes` object compares a snapshot with the previous one
+for the same book, even when transactions from other books appear between
+them. The first snapshot uses an empty book as its baseline and reports
+`previous_line` as `null`. The original top-level values remain cumulative.
+
+| Example line | Book | Previous line | Equity change | Net transfers | P&L change |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 5 | manual | — | 24,380 | 24,000 | 380 |
+| 8 | manual | 5 | 7,300 | 7,300 | 0 |
+| 9 | simulated | — | 24,430 | 24,000 | 430 |
+
+On line 8 the entire increase came from a deposit. Subtract the interval's
+net transfers from its equity change to get the P&L change. Withdrawals
+count as negative transfers. Fees reduce P&L. All values are in cents.

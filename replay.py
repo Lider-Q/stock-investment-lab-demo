@@ -57,16 +57,31 @@ def replay(lines):
     return checkpoints
 
 
+def with_changes(checkpoints):
+    """Compare each valuation with the preceding one for the same book."""
+    previous = {}
+    for row in checkpoints:
+        prior = previous.get(row["book"], {})
+        changes = {"previous_line": prior.get("line")}
+        for key in ("equity", "net_flows", "pnl"):
+            changes[key] = row[key] - prior.get(key, 0)
+        previous[row["book"]] = row
+        yield {**row, "changes": changes}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("events", type=Path)
+    parser.add_argument("--changes", action="store_true",
+                        help="include changes since each book's preceding snapshot")
     args = parser.parse_args()
     try:
         with args.events.open(encoding="utf-8-sig") as source:
             checkpoints = replay(source)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    for row in checkpoints:
+    output = with_changes(checkpoints) if args.changes else checkpoints
+    for row in output:
         print(json.dumps(row))
 
 

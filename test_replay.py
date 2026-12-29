@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from replay import replay
+from replay import replay, with_changes
 
 
 EXAMPLE = Path(__file__).with_name("example.jsonl")
@@ -20,6 +20,32 @@ class ReplayTests(unittest.TestCase):
             (8, "manual", 31680, 380),
             (9, "simulated", 24430, 430),
         ])
+
+    def test_checkpoint_changes_follow_each_book(self):
+        results = replay(LINES)
+        changes = list(with_changes(results))
+        self.assertNotIn("changes", results[0])
+        self.assertEqual(changes[0]["changes"], {
+            "previous_line": None, "equity": 24380, "net_flows": 24000, "pnl": 380,
+        })
+        self.assertEqual(changes[1]["changes"], {
+            "previous_line": 5, "equity": 7300, "net_flows": 7300, "pnl": 0,
+        })
+        self.assertEqual(changes[2]["changes"], {
+            "previous_line": None, "equity": 24430, "net_flows": 24000, "pnl": 430,
+        })
+
+    def test_changes_separate_withdrawals_and_fees_from_market_moves(self):
+        results = replay([*LINES,
+            '{"book":"manual","type":"transfer","cents":-1000}',
+            '{"book":"manual","type":"fill","symbol":"FICTION","units":-8,"price":1250,"fee":10}',
+            '{"book":"manual","type":"snapshot","marks":{}}',
+        ])
+        last = list(with_changes(results))[-1]
+        self.assertEqual(last["changes"], {
+            "previous_line": 8, "equity": -1410, "net_flows": -1000, "pnl": -410,
+        })
+        self.assertEqual(last["pnl"], -30)
 
     def test_missing_mark_is_not_carried_forward(self):
         with self.assertRaisesRegex(ValueError, "line 7: missing mark for 'FICTION'"):
@@ -48,9 +74,17 @@ class ReplayTests(unittest.TestCase):
             path.write_text("\n".join(LINES), encoding="utf-8-sig")
             result = subprocess.run(command, capture_output=True, text=True, check=True)
             self.assertEqual([json.loads(s) for s in result.stdout.splitlines()], replay(LINES))
+            detailed = subprocess.run([*command, "--changes"], capture_output=True,
+                                      text=True, check=True)
+            rows = [json.loads(s) for s in detailed.stdout.splitlines()]
+            self.assertEqual([r["changes"]["pnl"] for r in rows], [380, 0, 430])
             with path.open("a", encoding="utf-8") as f:
                 f.write("\n{}")
             before = path.read_bytes()
+            invalid = subprocess.run([*command, "--changes"], capture_output=True, text=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertIn("line 10:", invalid.stderr)
+            self.assertEqual(invalid.stdout, "")
             result = subprocess.run(command, capture_output=True, text=True)
             self.assertEqual(result.returncode, 2)
             self.assertIn("line 10:", result.stderr)
