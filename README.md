@@ -76,3 +76,28 @@ This is an absolute amount, not a return rate. Single currency, no borrowing,
 shorting, dividends, corporate actions or tax accounting. Both books are
 in memory and use scripted events only. No network, broker, trading engine,
 live quotes, model calls or investment advice.
+
+## Replay fictional transactions from a file
+
+    python replay.py example.jsonl
+
+The included example values the manual book before and after its deposit.
+Equity rises from 24,380 to 31,680 cents while P&L stays at 380 cents.
+The simulated book closes three units and reports 430 cents of P&L.
+
+Use one UTF-8 JSON object per line in transaction order. Every event names
+a case-sensitive `book` and a `type`. Each book starts empty. Blank lines
+are ignored. Use integer cents for all amounts.
+
+| Type | Other fields |
+| --- | --- |
+| `transfer` | Signed `cents` |
+| `fill` | `symbol`, signed `units`, `price` and optional `fee` |
+| `snapshot` | `marks` object with an explicit price for every open symbol |
+
+Include at least one snapshot. Each snapshot produces one JSON line with
+the input line number, book, cash, market value, equity, net flows and P&L.
+No prices carry over between snapshots. Add a final snapshot for each book
+you want to value at the end. Invalid events stop the run before any output
+is printed. For example, a missing price reports the line and symbol on
+standard error. Replay uses memory only and never modifies the input file.

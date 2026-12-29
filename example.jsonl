@@ -1,0 +1,9 @@
+{"book":"manual","type":"transfer","cents":24000}
+{"book":"simulated","type":"transfer","cents":24000}
+{"book":"manual","type":"fill","symbol":"FICTION","units":8,"price":1250,"fee":20}
+{"book":"simulated","type":"fill","symbol":"FICTION","units":8,"price":1250,"fee":20}
+{"book":"manual","type":"snapshot","marks":{"FICTION":1300}}
+{"book":"manual","type":"transfer","cents":7300}
+{"book":"simulated","type":"fill","symbol":"FICTION","units":-3,"price":1320,"fee":10}
+{"book":"manual","type":"snapshot","marks":{"FICTION":1300}}
+{"book":"simulated","type":"snapshot","marks":{"FICTION":1300}}

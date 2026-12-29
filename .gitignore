@@ -4,3 +4,6 @@
 !/test_ledger.py
 !/README.md
 !/LICENSE
+!/replay.py
+!/example.jsonl
+!/test_replay.py
