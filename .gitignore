@@ -7,3 +7,6 @@
 !/replay.py
 !/example.jsonl
 !/test_replay.py
+!/.github/
+!/.github/workflows/
+!/.github/workflows/verify.yml
