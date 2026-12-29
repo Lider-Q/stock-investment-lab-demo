@@ -1,4 +1,5 @@
 import unittest
+from collections import defaultdict
 
 from ledger import Ledger
 
@@ -41,6 +42,13 @@ class Accounting(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.book.transfer(-24000)
         self.assertEqual(before, self.book.snapshot({"FICTION": 1200}))
+
+    def test_missing_mark_does_not_use_mapping_default(self):
+        marks = defaultdict(int)
+        with self.assertRaises(KeyError):
+            self.book.snapshot(marks)
+        self.assertEqual(marks, {})
+        self.assertEqual(self.book.snapshot({"FICTION": 0})["market"], 0)
 
     def test_two_positions(self):
         self.book.record("MOCK", 3, 500)

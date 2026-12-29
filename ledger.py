@@ -39,7 +39,11 @@ class Ledger:
 
     def snapshot(self, marks):
         """Missing marks raise KeyError; no price fallback."""
-        market = sum(q * amount(marks[s], 0) for s, q in self.positions.items())
+        market = 0
+        for symbol, units in self.positions.items():
+            if symbol not in marks:
+                raise KeyError(symbol)
+            market += units * amount(marks[symbol], 0)
         equity = self.cash + market
         return dict(cash=self.cash, market=market, equity=equity,
                     net_flows=self.contributed, pnl=equity - self.contributed)
