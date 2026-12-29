@@ -74,6 +74,31 @@ class ReplayTests(unittest.TestCase):
             with self.subTest(line=line), self.assertRaisesRegex(ValueError, "line 6: .*symbol"):
                 replay([*LINES[:5], line])
 
+    def test_symbol_totals_reconcile_after_close_and_reopening(self):
+        events = [*LINES,
+            '{"book":"manual","type":"fill","symbol":"B","units":2,"price":100,"fee":1}',
+            '{"book":"manual","type":"fill","symbol":"FICTION","units":-8,"price":1200,"fee":15}',
+            '{"book":"manual","type":"snapshot","marks":{"B":110,"OTHER":10}}',
+            '{"book":"manual","type":"fill","symbol":"FICTION","units":1,"price":800}',
+            '{"book":"manual","type":"snapshot","marks":{"B":0,"FICTION":850}}',
+        ]
+        plain = replay(events)
+        detailed = replay(events, by_symbol=True)
+        for base, row in zip(plain, detailed):
+            parts = row.pop("by_symbol")
+            self.assertEqual(row, base)
+            for key in ("market", "pnl"):
+                self.assertEqual(sum(p[key] for p in parts.values()), row[key])
+        first, _, simulated, closed, reopened = replay(events, by_symbol=True)
+        self.assertEqual(first["by_symbol"]["FICTION"]["units"], 8)
+        self.assertEqual(simulated["by_symbol"]["FICTION"]["fees"], 30)
+        self.assertEqual(set(closed["by_symbol"]), {"FICTION", "B"})
+        self.assertEqual(closed["by_symbol"]["FICTION"], {
+            "units": 0, "market": 0, "fees": 35, "pnl": -435,
+        })
+        self.assertEqual(reopened["by_symbol"]["FICTION"]["pnl"], -385)
+        self.assertEqual(reopened["by_symbol"]["B"]["pnl"], -201)
+
     def test_no_checkpoints(self):
         with self.assertRaisesRegex(ValueError, "at least one snapshot"):
             replay(LINES[:4])
@@ -97,10 +122,11 @@ class ReplayTests(unittest.TestCase):
             path.write_text("\n".join(LINES), encoding="utf-8-sig")
             result = subprocess.run(command, capture_output=True, text=True, check=True)
             self.assertEqual([json.loads(s) for s in result.stdout.splitlines()], replay(LINES))
-            detailed = subprocess.run([*command, "--changes"], capture_output=True,
+            detailed = subprocess.run([*command, "--changes", "--by-symbol"], capture_output=True,
                                       text=True, check=True)
             rows = [json.loads(s) for s in detailed.stdout.splitlines()]
             self.assertEqual([r["changes"]["pnl"] for r in rows], [380, 0, 430])
+            self.assertEqual(rows[2]["by_symbol"]["FICTION"]["pnl"], 430)
             with path.open("a", encoding="utf-8") as f:
                 f.write("\n{}")
             before = path.read_bytes()

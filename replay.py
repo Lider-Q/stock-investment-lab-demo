@@ -15,9 +15,23 @@ def unique_fields(pairs):
     return result
 
 
-def replay(lines):
+def symbol_breakdown(book, marks, history):
+    """Include closed positions so gains and losses still reconcile."""
+    result = {}
+    for symbol, totals in history.items():
+        units = book.positions.get(symbol, 0)
+        market = units * marks[symbol] if units else 0
+        result[symbol] = {
+            "units": units, "market": market, "fees": totals["fees"],
+            "pnl": market + totals["cash_delta"],
+        }
+    return result
+
+
+def replay(lines, *, by_symbol=False):
     """Validate the whole input before returning any valuation checkpoints."""
     books = {}
+    histories = {}
     checkpoints = []
     for number, line in enumerate(lines, 1):
         if not line.strip():
@@ -38,7 +52,14 @@ def replay(lines):
             elif action == "fill" and event.keys() in (
                 {"symbol", "units", "price"}, {"symbol", "units", "price", "fee"}
             ):
+                before = book.cash
                 book.record(**event)
+                if by_symbol:
+                    history = histories.setdefault(name, {})
+                    totals = history.setdefault(event["symbol"], {"cash_delta": 0, "fees": 0})
+                    # The ledger already includes fees in the change in cash.
+                    totals["cash_delta"] += book.cash - before
+                    totals["fees"] += event.get("fee", 0)
             elif action == "snapshot" and event.keys() == {"marks"}:
                 marks = event["marks"]
                 if not isinstance(marks, dict):
@@ -55,6 +76,8 @@ def replay(lines):
                     values = book.snapshot(marks)
                 except KeyError as exc:
                     raise ValueError(f"missing mark for {exc.args[0]!r}") from exc
+                if by_symbol:
+                    values["by_symbol"] = symbol_breakdown(book, marks, histories.get(name, {}))
                 checkpoints.append({"line": number, "book": name, **values})
             else:
                 raise ValueError(f"invalid event type or fields for {action!r}")
@@ -82,10 +105,12 @@ def main():
     parser.add_argument("events", type=Path)
     parser.add_argument("--changes", action="store_true",
                         help="include changes since each book's preceding snapshot")
+    parser.add_argument("--by-symbol", action="store_true",
+                        help="show cumulative units, market value, fees and P&L for each traded symbol")
     args = parser.parse_args()
     try:
         with args.events.open(encoding="utf-8-sig") as source:
-            checkpoints = replay(source)
+            checkpoints = replay(source, by_symbol=args.by_symbol)
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
     output = with_changes(checkpoints) if args.changes else checkpoints

@@ -126,3 +126,18 @@ them. The first snapshot uses an empty book as its baseline and reports
 On line 8 the entire increase came from a deposit. Subtract the interval's
 net transfers from its equity change to get the P&L change. Withdrawals
 count as negative transfers. Fees reduce P&L. All values are in cents.
+
+### Reconcile each book by symbol
+
+    python replay.py example.jsonl --by-symbol --changes
+
+Each snapshot adds a `by_symbol` entry for every symbol traded in that book.
+For example, the simulated book ends with 5 units of FICTION worth 6,500
+cents. Sales brought in 3,960 cents, purchases cost 10,000 and total fees
+were 30. The resulting P&L is 6,500 + 3,960 − 10,000 − 30 = 430 cents.
+
+Sum the `market` and `pnl` fields across symbols to check the book totals.
+Fees are already deducted. Closed symbols retain their P&L with zero units
+and zero market value. Reopening a position continues its lifetime history.
+The breakdown is cumulative even when `--changes` shows interval changes
+for the whole book. Omit `--by-symbol` for the original compact output.
